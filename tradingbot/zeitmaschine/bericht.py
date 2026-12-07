@@ -6,7 +6,7 @@ import html
 import json
 from pathlib import Path
 
-NAMES = {"goldbot": "Gold-Bot (Order Blocks)", "orb": "Opening Range Breakout"}
+NAMES = {"goldbot": "Gold-Bot (Order Blocks)", "orb": "Opening Range Breakout", "smc": "SMC-Signale (Checkliste)"}
 
 
 def _pct(x) -> str:

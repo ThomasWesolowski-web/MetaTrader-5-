@@ -1,0 +1,58 @@
+# SMC-Signale: wartet, bis alle Punkte der Setup-Checkliste erfüllt sind, und meldet dann ein Signal.
+# NUR MELDUNGEN – es werden KEINE Orders gesendet (weder Demo noch Live). Beschreibung: docs/smc_signale.md
+# Die Meldungen kommen in deine Telegram-"Gespeicherten Nachrichten" (über die Telegram-Signale).
+
+[smc]
+aktiv = true                  # false = startet nicht mit START.bat
+benachrichtigen = true        # Meldungen in Telegram
+# Pfad zu terminal64.exe des MT5, aus dem die Kurse gelesen werden. Leer = das zuletzt genutzte Terminal.
+# Es wird nur gelesen; das Live-Konto (Vantage) ist dafür genauso gut wie das Demokonto.
+terminal_pfad = ''
+symbol = "XAUUSD"             # Name beim Broker (z. B. "XAUUSD.r" oder "GOLD")
+# Pflichtpunkte – ein Signal kommt nur, wenn ALLE diese Punkte erfüllt sind. Mögliche Punkte:
+#   sweep (Liquidity Sweep), htf_pda (HTF PDA Delivery), fvg (First Presented FVG), macro (Macro Window),
+#   gefuellt (Limit Filled), volumen (Volume Influx), limit (Limit Entry), ziele (Clear Targets)
+# Einen Punkt aus der Liste nehmen = er wird noch angezeigt (✅/❌), ist aber kein Muss mehr.
+pflicht = ["sweep", "htf_pda", "fvg", "macro", "gefuellt", "volumen", "limit", "ziele"]
+melde_bereit = true           # schon melden, wenn nur noch "Limit Filled" fehlt (Vorwarnung mit Limit-Kurs)
+melde_ergebnis = true         # melden, wenn Ziel 1 oder Stop erreicht ist bzw. das Limit verfällt
+max_signale_pro_tag = 3
+
+[liquiditaet]                 # welche Niveaus als Liquidität zählen (für den Sweep)
+vortag = true                 # Vortageshoch/-tief (Handelstag ab 17 Uhr New York = 23 Uhr deutscher Zeit)
+asien = true                  # Asien-Hoch/-Tief (20-24 Uhr New York)
+london = true                 # London-Hoch/-Tief (2-5 Uhr New York)
+h1_swings = true              # nicht abgeholte H1-Hochs/-Tiefs der letzten 2 Tage
+sweep_rueckkehr_kerzen = 3    # binnen 3 M5-Kerzen wieder auf der anderen Seite des Niveaus schließen
+
+[struktur]
+swing_k = 2                   # M5-Hoch/-Tief = höchste/tiefste Kerze von 2 links und 2 rechts
+mss_max_kerzen = 12           # Market Structure Shift binnen 12 M5-Kerzen (1 Std.) nach dem Sweep
+fvg_nach_mss_kerzen = 3       # die erste FVG darf bis 3 Kerzen nach dem MSS entstehen
+min_fvg_atr = 0.15            # FVG mindestens 0,15 x ATR(M5) hoch
+
+[htf]
+zeitrahmen = ["H1", "H4"]     # HTF PDA = offene FVG auf diesen Zeitrahmen, in die der Sweep hineinläuft
+toleranz_atr = 0.25
+
+[macro]
+# ICT-Macro-Fenster in NEW-YORKER Zeit (deutsche Zeit = New York + 6 Std.). Sweep oder MSS muss darin liegen.
+fenster = ["02:33-03:00", "04:03-04:30", "08:50-09:10", "09:50-10:10", "10:50-11:10", "11:50-12:10",
+           "13:10-13:40", "15:15-15:45"]
+
+[volumen]
+faktor = 1.5                  # höchstes Tick-Volumen im Abverkauf/Anstieg >= 1,5 x Schnitt der 20 Kerzen davor
+schnitt_kerzen = 20
+
+[einstieg]
+einstieg_im_fvg = 0.5         # Limit: 0 = vorderer Rand der FVG, 0.5 = Mitte, 1 = hinterer Rand
+stop_puffer_atr = 0.2         # Stop so weit hinter der Sweep-Spitze
+min_stop_atr = 0.5
+max_stop_atr = 6.0
+limit_gueltig_kerzen = 24     # Limit verfällt nach 24 M5-Kerzen (2 Std.)
+max_dauer_kerzen = 96         # nur Rückblick/Zeitmaschine: nach 8 Std. zum Marktpreis raus
+
+[ziele]
+min_crv = 2.0                 # Clear Targets: Ziel 1 mindestens 2 x so weit wie der Stop
+max_crv = 10.0
+zeitrahmen = ["M15", "M30"]   # offene FVGs auf diesen Zeitrahmen sind Ziele ("15M FVG", "30M FVG")

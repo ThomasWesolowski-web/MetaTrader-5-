@@ -73,6 +73,15 @@ if not errorlevel 1 (
     start "Trading - Gold-Bot" /min cmd /c GOLDBOT_START.bat auto
 )
 
+rem --- 3d. SMC-Signale (Checkliste, nur Meldungen; aus mit aktiv = false in smc.toml) --
+tasklist /V /FI "WINDOWTITLE eq Trading - SMC-Signale*" | find /I "cmd.exe" >nul
+if not errorlevel 1 (
+    echo  SMC-Signale laufen bereits.
+) else (
+    echo  SMC-Signale werden gestartet - eigenes Fenster, minimiert.
+    start "Trading - SMC-Signale" /min cmd /c SMC_START.bat auto
+)
+
 rem --- 4. Dashboard ----------------------------------------------------------
 netstat -ano | find ":8501 " | find "LISTENING" >nul
 if not errorlevel 1 (
