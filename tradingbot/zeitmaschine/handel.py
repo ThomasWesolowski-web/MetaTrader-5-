@@ -238,3 +238,27 @@ def _goldbot_row(tr, t, ts, spec, lot) -> dict:
                 gross=float(gross), exit_px=float(np.mean([lg["px"] for lg in tr["legs"]])),
                 entry_server=int(ts[tr["fill_i"]]), exit_server=int(ts[tr["exit_i"]]),
                 exit_reason="+".join(reasons))
+
+
+# ============================================================================ SMC-Signale (Checkliste)
+def smc_trades(bars: pd.DataFrame, spec: InstrumentSpec, cost: CostScenario, scfg, start: int = 0, lot: float = 0.01,
+               always_open: bool = False, max_risk_usd: float | None = None) -> pd.DataFrame:
+    """SMC-Signale (tradingbot/smc/erkennung.py) Kerze für Kerze auf M5 – dieselbe Engine wie live.
+
+    Wer jedes Signal mit lot handelt: Einstieg am Limit (Kauf beim Ask = Tief + Spread), Ausstieg bei Ziel 1, Stop
+    (Verkauf: Ask >= Stop) oder nach max_dauer_kerzen. Spread des Kostenszenarios steckt in den Kursen, Slippage
+    wird beim Stop- und Zeit-Ausstieg abgezogen. max_risk_usd: Signale mit größerem Verlust bis zum Stop auslassen.
+    """
+    from ..smc.rueckblick import durchlauf, trade_rows
+
+    df = bars.reset_index(drop=True)
+    sp = cost.spread_price(df["spread"].to_numpy(float), spec.point)
+    setups, _ = durchlauf(df, scfg, sp, start=start)
+    rows = []
+    for r in trade_rows(setups, df):
+        if max_risk_usd is not None and r["risk"] * spec.contract_size * lot > max_risk_usd:
+            continue
+        slip = 0.0 if r["exit_reason"] == "Ziel 1" else cost.slippage_frac * r["exit_px"]
+        gross_px = r.pop("gross_px") - slip
+        rows.append(dict(r, volume=lot, gross=gross_px * spec.contract_size * lot))
+    return _finish(rows, spec, cost, always_open)

@@ -10,6 +10,7 @@ Aufruf (oder einfach ZEITMASCHINE.bat doppelklicken):
     python zeitmaschine.py orb --symbol XAUUSD           # Opening Range Breakout Gold (M5, New York)
     python zeitmaschine.py orb --symbol BTCUSD
     python zeitmaschine.py orb --symbol EURUSD           # London-Eröffnung; Kerzen kommen aus dem offenen MT5
+    python zeitmaschine.py smc                           # SMC-Signale (Checkliste) auf XAUUSD M5
     python zeitmaschine.py alle                          # alles nacheinander
     Optionen: --tage 730  --alles (ganze Historie)  --konto 357  --lot 0.01  --kosten hart  --laeufe 10000
               --wochen 52  --block 4  --mt5 (frische Kerzen aus MT5 dazuholen)  --kein-browser
@@ -40,7 +41,7 @@ def log(*a, **k):
 
 def main(argv=None, client=None, now=None) -> int:
     ap = argparse.ArgumentParser(description="Zeitmaschine – Strategien auf echten MT5-Kursen testen (keine Orders)")
-    ap.add_argument("strategie", choices=["goldbot", "orb", "alle"])
+    ap.add_argument("strategie", choices=["goldbot", "orb", "smc", "alle"])
     ap.add_argument("--symbol", help="z. B. XAUUSD (Standard), BTCUSD, EURUSD – Name wie in der Datenbank/im MT5")
     ap.add_argument("--tage", type=int, default=365, help="so viele Tage zurück (Standard 365)")
     ap.add_argument("--alles", action="store_true", help="die ganze vorhandene Historie")
@@ -61,6 +62,7 @@ def main(argv=None, client=None, now=None) -> int:
     ap.add_argument("--kein-browser", action="store_true", help="Bericht nicht im Browser öffnen")
     ap.add_argument("--config", default=str(ROOT / "config.toml"))
     ap.add_argument("--goldbot-config", default=str(ROOT / "goldbot.toml"))
+    ap.add_argument("--smc-config", default=str(ROOT / "smc.toml"))
     a = ap.parse_args(argv)
 
     cfg = load_config(a.config)
@@ -74,6 +76,8 @@ def main(argv=None, client=None, now=None) -> int:
     src = DataSource(cfg.data_root, client=client, use_mt5=a.mt5, log=log)
     from tradingbot.goldbot import config as gconf
     gcfg = gconf.load(a.goldbot_config, str(cfg.data_root))
+    from tradingbot.smc import config as sconf
+    scfg = sconf.load(a.smc_config, str(cfg.data_root))
     jobs = ALLE if a.strategie == "alle" else [(a.strategie, a.symbol or "XAUUSD")]
     orb = {k: v for k, v in (("session", a.sitzung), ("range_min", a.range_min), ("rr", a.crv),
                              ("tf", a.zeitrahmen)) if v is not None}
@@ -88,7 +92,7 @@ def main(argv=None, client=None, now=None) -> int:
             o = run(src, strat, sym, tage=None if a.alles else a.tage, konto=a.konto, lot=lot, laeufe=a.laeufe,
                     wochen=a.wochen, block_wochen=a.block, szenario=a.kosten, gcfg=gcfg, orb=orb,
                     ruin_konto=a.ruin, calendars=getattr(cfg, "calendars", None),
-                    max_risiko_pct=(None if a.max_risiko == 0 else a.max_risiko), log=log, now=now)
+                    max_risiko_pct=(None if a.max_risiko == 0 else a.max_risiko), log=log, now=now, scfg=scfg)
         except Exception as e:                                      # noqa: BLE001 – nächstes Symbol trotzdem
             print(f"  übersprungen: {e}\n")
             rc = 1

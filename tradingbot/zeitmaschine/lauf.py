@@ -8,16 +8,16 @@ import pandas as pd
 
 from . import auswertung as aw
 from .daten import DataSource
-from .handel import ORB_DEFAULT_SESSION, goldbot_trades, orb_trades
+from .handel import ORB_DEFAULT_SESSION, goldbot_trades, orb_trades, smc_trades
 from .kosten import ORDER, scenarios
 
-STRATEGIEN = ("goldbot", "orb")
+STRATEGIEN = ("goldbot", "orb", "smc")
 
 
 def run(src: DataSource, strategie: str, symbol: str, tage: int | None = 365, konto: float = 357.0,
         lot: float = 0.01, laeufe: int = 5000, wochen: int = 52, block_wochen: float = 4.0,
         szenario: str = "konservativ", gcfg=None, orb: dict | None = None, ruin_konto: float | None = None,
-        calendars: dict | None = None, max_risiko_pct: float | None = -1, log=print, now=None) -> dict:
+        calendars: dict | None = None, max_risiko_pct: float | None = -1, log=print, now=None, scfg=None) -> dict:
     """max_risiko_pct: Trades mit mehr Verlust bis zum Stop (in % vom Startkonto) auslassen. -1 = wie der Bot
     (Gold-Bot: risiko_je_trade_pct aus goldbot.toml; ORB: keine Grenze, feste Lotgröße), None = keine Grenze."""
     t0 = time.time()
@@ -40,6 +40,16 @@ def run(src: DataSource, strategie: str, symbol: str, tage: int | None = 365, ko
         settings = {"teile": gcfg.parts, "lot_je_teil": lot, "plan_a": gcfg.plan_a, "plan_b": gcfg.plan_b,
                     "einstieg_utc": f"{gcfg.entry_from_utc}-{gcfg.entry_to_utc}",
                     "max_trades_pro_tag": gcfg.max_trades_per_day}
+    elif strategie == "smc":
+        from ..smc.config import SmcConfig
+        scfg = scfg or SmcConfig()
+        tf = "M5"
+        warm = 4000                                        # ca. 14 Tage Einlauf (H4-FVGs, Vortagesniveaus)
+        if max_risiko_pct == -1:
+            max_risiko_pct = None
+        dd_stopp = None
+        settings = {"pflicht": ", ".join(scfg.pflicht), "min_crv": scfg.min_crv, "lot": lot,
+                    "limit_gueltig_kerzen": scfg.limit_gueltig_kerzen, "max_dauer_kerzen": scfg.max_dauer_kerzen}
     else:
         orb = {"session": ORB_DEFAULT_SESSION.get(symbol, "new_york"), "range_min": 15, "rr": 1.5, "tf": "M5",
                **(orb or {})}
@@ -55,7 +65,8 @@ def run(src: DataSource, strategie: str, symbol: str, tage: int | None = 365, ko
         times = pd.DatetimeIndex(bars["time"])
         i0 = int((times < start_t).sum())
         bars = bars.iloc[max(0, i0 - warm):].reset_index(drop=True)
-        first = max(warm, i0 - max(0, i0 - warm)) if strategie == "goldbot" else 0
+        first = max(warm, i0 - max(0, i0 - warm)) if strategie == "goldbot" else (i0 - max(0, i0 - warm)
+                                                                                      if strategie == "smc" else 0)
     else:
         first = warm
     if len(bars) <= first + 50:
@@ -74,6 +85,9 @@ def run(src: DataSource, strategie: str, symbol: str, tage: int | None = 365, ko
                                 max_risk_usd=max_risk_usd, progress=prog)
             if prog:
                 log(" " * 30, end="\r")
+        elif strategie == "smc":
+            tr = smc_trades(bars, spec, cost, scfg, start=first, lot=lot, always_open=always_open,
+                            max_risk_usd=max_risk_usd)
         else:
             tr = orb_trades(bars, spec, cost, tf, lot=lot, session=orb["session"], range_min=orb["range_min"],
                             rr=orb["rr"], always_open=always_open, max_risk_usd=max_risk_usd)
